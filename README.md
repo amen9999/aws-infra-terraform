@@ -122,10 +122,8 @@ rds_storage_alarm
 
 ## Limites connues et améliorations possibles
 
-- Le script sauvegarde les fichiers de Gitea, pas la base RDS (pas de snapshots automatiques) ; la restauration n'a pas été testée
 - Pas de HTTPS ni de Load Balancer
 - Une seule instance dans une seule zone (pas de haute disponibilité)
-- Supervision limitée à trois alarmes CloudWatch
 - Le bucket S3 de sauvegarde utilise un nom fixe
 - Code non découpé en modules Terraform
 
