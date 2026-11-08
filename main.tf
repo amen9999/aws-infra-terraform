@@ -94,6 +94,13 @@ resource "aws_iam_role_policy" "s3_backup" {
         Effect   = "Allow"
         Action   = ["s3:ListBucket"]
         Resource = aws_s3_bucket.main.arn
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue"
+        ]
+        Resource = aws_secretsmanager_secret.rds.arn
       }
     ]
   })
@@ -117,25 +124,38 @@ resource "aws_instance" "main" {
   vpc_security_group_ids = [aws_security_group.main.id]
   iam_instance_profile   = aws_iam_instance_profile.ec2.name
 
-  user_data = <<-EOF
-    #!/bin/bash
-    yum update -y
-    yum install -y docker cronie
-    systemctl start docker
-    systemctl enable docker
-    systemctl enable --now crond
-    docker run -d \
+ user_data = <<-EOF
+  #!/bin/bash
+
+  yum update -y
+  yum install -y docker cronie python3
+
+  systemctl start docker
+  systemctl enable docker
+  systemctl enable --now crond
+
+  DB_SECRET=$(aws secretsmanager get-secret-value \
+    --secret-id ${aws_secretsmanager_secret.rds.name} \
+    --region ${var.aws_region} \
+    --query SecretString \
+    --output text)
+
+  DB_USER=$(echo "$DB_SECRET" | python3 -c "import sys,json; print(json.load(sys.stdin)['username'])")
+  DB_PASS=$(echo "$DB_SECRET" | python3 -c "import sys,json; print(json.load(sys.stdin)['password'])")
+
+  docker run -d \
+
       --name gitea \
       --restart unless-stopped \
       -p 3000:3000 \
       -e GITEA__database__DB_TYPE=postgres \
       -e GITEA__database__HOST=${aws_db_instance.main.endpoint} \
       -e GITEA__database__NAME=stagedb \
-      -e GITEA__database__USER=adminuser \
-      -e GITEA__database__PASSWD=${var.db_password} \
+      -e GITEA__database__USER=$DB_USER \
+      -e GITEA__database__PASSWD=$DB_PASS \
       -e GITEA__database__SSL_MODE=require \
       -v /data/gitea:/data \
-      gitea/gitea:latest
+      gitea/gitea:28.3.0
 
     cat > /usr/local/bin/backup-gitea.sh <<'SCRIPT'
     #!/bin/bash
@@ -238,4 +258,20 @@ resource "aws_cloudwatch_metric_alarm" "cpu_high" {
     Name    = "${var.project_name}-cpu-alarm"
     Project = var.project_name
   }
+}
+
+resource "aws_secretsmanager_secret" "rds" {
+  name = "${var.project_name}-rds-secret"
+
+  tags = {
+    Project = var.project_name
+  }
+}
+resource "aws_secretsmanager_secret_version" "rds" {
+  secret_id = aws_secretsmanager_secret.rds.id
+
+  secret_string = jsonencode({
+    username = "adminuser"
+    password = var.db_password
+  })
 }
