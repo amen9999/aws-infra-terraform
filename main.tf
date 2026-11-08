@@ -124,7 +124,7 @@ resource "aws_instance" "main" {
   vpc_security_group_ids = [aws_security_group.main.id]
   iam_instance_profile   = aws_iam_instance_profile.ec2.name
 
- user_data = <<-EOF
+  user_data = <<-EOF
   #!/bin/bash
 
   yum update -y
@@ -256,6 +256,53 @@ resource "aws_cloudwatch_metric_alarm" "cpu_high" {
 
   tags = {
     Name    = "${var.project_name}-cpu-alarm"
+    Project = var.project_name
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "status_check_failed" {
+  alarm_name          = "${var.project_name}-status-check"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "StatusCheckFailed"
+  namespace           = "AWS/EC2"
+  period              = 60
+  statistic           = "Maximum"
+  threshold           = 0
+  alarm_description   = "Alerte si les controles de statut EC2 echouent"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+
+  dimensions = {
+    InstanceId = aws_instance.main.id
+  }
+
+  tags = {
+    Name    = "${var.project_name}-status-check"
+    Project = var.project_name
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "rds_storage_low" {
+  alarm_name          = "${var.project_name}-rds-storage-low"
+  comparison_operator = "LessThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "FreeStorageSpace"
+  namespace           = "AWS/RDS"
+  period              = 300
+  statistic           = "Average"
+
+  threshold = 2147483648 # 2 Go
+
+  alarm_description = "Alerte si moins de 2 Go restent sur RDS"
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+
+  dimensions = {
+    DBInstanceIdentifier = aws_db_instance.main.identifier
+  }
+
+  tags = {
+    Name    = "${var.project_name}-rds-storage-low"
     Project = var.project_name
   }
 }
