@@ -124,7 +124,6 @@ rds_storage_alarm
 
 - Pas de HTTPS ni de Load Balancer
 - Une seule instance dans une seule zone (pas de haute disponibilité)
-- Le bucket S3 de sauvegarde utilise un nom fixe
 - Code non découpé en modules Terraform
 
 ## Technologies utilisées
