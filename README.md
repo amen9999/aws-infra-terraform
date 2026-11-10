@@ -14,40 +14,8 @@ avec une base de données managée, des sauvegardes automatiques et une supervis
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    Admin["Administrateur (IP autorisée)"] -->|"HTTP :3000"| EC2
+<img width="1024" height="559" alt="image" src="https://github.com/user-attachments/assets/7dcb3b32-8f84-4abe-8ddb-db95607389a4" />
 
-    subgraph AWS["AWS eu-west-3"]
-
-        subgraph VPC["VPC 10.0.0.0/16"]
-
-            subgraph Public["Subnet public"]
-                EC2["EC2 t3.micro<br/>Docker + Gitea"]
-            end
-
-            subgraph Private["Subnets privés (2 zones)"]
-                RDS[("RDS PostgreSQL 15")]
-            end
-
-        end
-
-        Secrets["Secrets Manager"]
-        S3[("S3 : sauvegardes")]
-        CW["CloudWatch : alarmes"]
-        SNS["SNS : topic d'alertes"]
-        TFSTATE[("S3 : Terraform State")]
-    end
-
-    EC2 -->|"5432, SSL"| RDS
-    EC2 -->|"GetSecretValue"| Secrets
-    EC2 -->|"sauvegarde quotidienne (rôle IAM)"| S3
-
-    CW -->|surveille| EC2
-    CW -->|surveille| RDS
-    CW -->|alerte| SNS
-    SNS -->|email| Admin
-```
 
 ## Rôle de chaque composant
 
