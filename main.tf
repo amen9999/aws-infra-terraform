@@ -125,26 +125,18 @@ resource "aws_instance" "main" {
   iam_instance_profile   = aws_iam_instance_profile.ec2.name
 
   user_data = <<-EOF
-  #!/bin/bash
+    #!/bin/bash
+    yum update -y
+    yum install -y docker cronie python3
+    systemctl start docker
+    systemctl enable docker
+    systemctl enable --now crond
 
-  yum update -y
-  yum install -y docker cronie python3
+    DB_SECRET=$(aws secretsmanager get-secret-value --secret-id ${aws_secretsmanager_secret.rds.name} --region ${var.aws_region} --query SecretString --output text)
+    DB_USER=$(echo "$DB_SECRET" | python3 -c "import sys,json; print(json.load(sys.stdin)['username'])")
+    DB_PASS=$(echo "$DB_SECRET" | python3 -c "import sys,json; print(json.load(sys.stdin)['password'])")
 
-  systemctl start docker
-  systemctl enable docker
-  systemctl enable --now crond
-
-  DB_SECRET=$(aws secretsmanager get-secret-value \
-    --secret-id ${aws_secretsmanager_secret.rds.name} \
-    --region ${var.aws_region} \
-    --query SecretString \
-    --output text)
-
-  DB_USER=$(echo "$DB_SECRET" | python3 -c "import sys,json; print(json.load(sys.stdin)['username'])")
-  DB_PASS=$(echo "$DB_SECRET" | python3 -c "import sys,json; print(json.load(sys.stdin)['password'])")
-
-  docker run -d \
-
+    docker run -d \
       --name gitea \
       --restart unless-stopped \
       -p 3000:3000 \
@@ -155,7 +147,7 @@ resource "aws_instance" "main" {
       -e GITEA__database__PASSWD=$DB_PASS \
       -e GITEA__database__SSL_MODE=require \
       -v /data/gitea:/data \
-      gitea/gitea:28.3.0
+      gitea/gitea:1.26
 
     cat > /usr/local/bin/backup-gitea.sh <<'SCRIPT'
     #!/bin/bash
@@ -308,7 +300,8 @@ resource "aws_cloudwatch_metric_alarm" "rds_storage_low" {
 }
 
 resource "aws_secretsmanager_secret" "rds" {
-  name = "${var.project_name}-rds-secret"
+  name                    = "${var.project_name}-rds-secret"
+  recovery_window_in_days = 0
 
   tags = {
     Project = var.project_name
