@@ -16,7 +16,9 @@ et une chaîne CI/CD GitHub Actions sécurisée (OIDC, Checkov, approbation manu
 
 ## Architecture
 
-<img width="1024" height="559" alt="image" src="https://github.com/user-attachments/assets/7dcb3b32-8f84-4abe-8ddb-db95607389a4" />
+![Architecture AWS](docs/architecture.png)
+
+L'instance joint S3, Secrets Manager et Systems Manager par leurs points d'accès publics (HTTPS via l'Internet Gateway). Le bucket du backend Terraform n'est pas représenté.
 
 ## Rôle de chaque composant
 
@@ -100,6 +102,33 @@ Le bucket du backend est défini dans `backend.tf` ; il doit exister avant le pr
 Gitea est accessible sur `http://<ec2_public_ip>:3000` (affiché dans les outputs).
 
 Après le `apply`, confirmer l'abonnement SNS reçu par email pour activer les alertes.
+
+## Commandes utiles
+
+Après un déploiement (PowerShell ou bash, depuis le dossier du projet) :
+
+```bash
+# Identité AWS utilisée
+aws sts get-caller-identity
+
+# Valeurs utiles
+terraform output
+terraform output -raw ec2_public_ip
+
+# Vérifier que l'instance est enregistrée dans Systems Manager
+aws ssm describe-instance-information --query "InstanceInformationList[].[InstanceId,PingStatus]" --output text
+
+# Lancer la sauvegarde à distance (sans SSH), puis vérifier le bucket
+aws ssm send-command --instance-ids <ec2_instance_id> --document-name AWS-RunShellScript --parameters commands=/usr/local/bin/backup-gitea.sh
+aws s3 ls s3://<s3_bucket_name>/backups/
+
+# Tester la chaîne d'alerte (CloudWatch -> SNS -> email)
+aws cloudwatch set-alarm-state --alarm-name aws-infra-stage-cpu-high --state-value ALARM --state-reason Test
+
+# Analyse de sécurité en local (comme dans la CI)
+pip install checkov
+checkov -d . --framework terraform --compact
+```
 
 ## Validation
 
