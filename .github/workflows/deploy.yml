@@ -1,0 +1,45 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.tf'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: terraform-state
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    name: Terraform apply
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_VAR_db_password: ${{ secrets.TF_VAR_DB_PASSWORD }}
+      TF_VAR_admin_cidr: ${{ secrets.TF_VAR_ADMIN_CIDR }}
+      TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.16.4"
+          terraform_wrapper: false
+      - name: Connexion a AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: eu-west-3
+      - name: terraform init
+        run: terraform init -input=false
+      - name: terraform plan
+        run: terraform plan -input=false -lock-timeout=5m -out=tfplan
+      - name: terraform apply
+        run: terraform apply -input=false -lock-timeout=5m tfplan
+      - name: Outputs
+        run: terraform output
