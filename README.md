@@ -22,6 +22,7 @@
 - [Commandes utiles](#️-commandes-utiles)
 - [Monitoring](#-monitoring)
 - [Sécurité](#-sécurité)
+- [Captures](#-captures)
 - [Structure du projet](#-structure-du-projet)
 ---
 
@@ -311,6 +312,42 @@ Les exceptions concernent des options payantes ou hors périmètre d'une démo (
 
 ---
 
+## 📸 Captures
+
+Captures réalisées lors des déploiements réels (identifiant du compte AWS, ARN et adresses e-mail masqués).
+
+### Infrastructure et application
+
+| VPC : sous-réseaux et routage | Gitea déployé et connecté à RDS |
+|---|---|
+| ![VPC](docs/screenshots/01-vpc-resource-map.png) | ![Gitea](docs/screenshots/02-gitea-test-repo.png) |
+
+### Sauvegardes et supervision
+
+| Sauvegarde lancée via SSM (sans SSH) | Archive déposée dans S3 |
+|---|---|
+| ![SSM](docs/screenshots/03-ssm-backup.png) | ![S3](docs/screenshots/04-s3-backup.png) |
+
+| Les 3 alarmes CloudWatch | Alerte reçue par e-mail (SNS) |
+|---|---|
+| ![Alarmes](docs/screenshots/05-cloudwatch-alarms.png) | ![Email](docs/screenshots/06-sns-email-alert.png) |
+
+### CI/CD et sécurité
+
+| Politique de confiance OIDC | Vérifications de la pull request |
+|---|---|
+| ![OIDC](docs/screenshots/07-oidc-trust-policy.png) | ![Checks](docs/screenshots/08-pr-checks.png) |
+
+| Plan publié dans la PR | Checkov : 68 passed, 0 failed |
+|---|---|
+| ![Plan](docs/screenshots/09-pr-plan-comment.png) | ![Checkov](docs/screenshots/10-checkov.png) |
+
+| Déploiement après approbation | Destruction par le pipeline |
+|---|---|
+| ![Deploy](docs/screenshots/11-deploy-approved.png) | ![Destroy](docs/screenshots/12-destroy-pipeline.png) |
+
+---
+
 ## 📁 Structure du projet
 
 ```
@@ -321,7 +358,8 @@ aws-infra-terraform/
 │       ├── deploy.yml            # main : plan + apply après approbation
 │       └── destroy.yml           # manuel : destroy après approbation
 ├── docs/
-│   └── architecture.png          # Schéma d'architecture
+│   ├── architecture.png          # Schéma d'architecture
+│   └── screenshots/              # Captures des déploiements et de la CI/CD
 ├── .tflint.hcl                   # Configuration TFLint
 ├── backend.tf                    # Backend S3 du state (avec verrou)
 ├── providers.tf                  # Version de Terraform et provider AWS
