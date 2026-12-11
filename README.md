@@ -23,9 +23,6 @@
 - [Monitoring](#-monitoring)
 - [Sécurité](#-sécurité)
 - [Structure du projet](#-structure-du-projet)
-- [Dépannage](#-dépannage)
-- [Coûts et nettoyage](#-coûts-et-nettoyage)
-
 ---
 
 ## 🏗️ Architecture
