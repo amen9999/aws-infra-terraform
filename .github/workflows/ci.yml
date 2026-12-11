@@ -39,7 +39,7 @@ jobs:
       - name: Installation de Checkov
         run: pip install checkov
       - name: Checkov
-        run: checkov -d . --framework terraform --compact --soft-fail
+        run: checkov -d . --framework terraform --compact
 
   plan:
     name: Terraform plan
