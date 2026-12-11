@@ -340,69 +340,8 @@ aws-infra-terraform/
 
 ---
 
-## 🔧 Dépannage
 
-### Gitea ne répond pas après le déploiement
-
-```bash
-# Lire le journal de démarrage via SSM
-aws ssm send-command --instance-ids <ec2_instance_id> --document-name AWS-RunShellScript --parameters commands="tail -n 50 /var/log/cloud-init-output.log"
-```
-
-Une modification de `user_data` n'est appliquée qu'à la création de l'instance :
-
-```bash
-terraform apply -replace="aws_instance.main"
-```
-
-### L'instance n'apparaît pas dans Systems Manager
-
-L'AMI doit être l'image **standard** d'Amazon Linux 2023 (agent SSM inclus), pas l'image *minimal*. Le filtre `al2023-ami-2023.*-x86_64` de la data source garantit ce choix.
-
-### Erreur OIDC `AccessDenied` dans GitHub Actions
-
-Les dépôts récents envoient un `sub` avec des identifiants immuables :
-```
-repo:<owner>@<owner_id>/<repo>@<repo_id>:pull_request
-```
-Lire l'événement `AssumeRoleWithWebIdentity` dans **CloudTrail** pour obtenir la valeur exacte, puis l'ajouter à la politique de confiance du rôle.
-
-### `terraform apply` échoue : nom de secret déjà utilisé
-
-Un secret supprimé reste réservé pendant sa période de récupération. Le code utilise `recovery_window_in_days = 0` pour l'éviter.
-
-### Caractères illisibles avec SSM sous PowerShell
-
-```powershell
-$env:PYTHONUTF8="1"
-```
-
-### Le state est verrouillé
-
-Un autre `plan`/`apply` est en cours (local ou CI). Attendre la fin, ou en dernier recours :
-```bash
-terraform force-unlock <LOCK_ID>
 ```
 
 ---
 
-## 💰 Coûts et nettoyage
-
-Toutes les ressources restent dans l'offre gratuite AWS (t3.micro, db.t3.micro, 20 Go). Pour éviter toute facturation, détruire l'infrastructure après usage :
-
-```bash
-terraform destroy
-```
-
-ou via **Actions → Destroy**. Le bucket du backend n'est pas géré par ce code et reste en place.
-
----
-
-## 👤 Contexte
-
-Projet réalisé par **Amen Allah Ben Zaied** dans le cadre d'un stage d'été chez **Dream Code** (2026), puis enrichi avec une chaîne CI/CD DevSecOps.
-Cycle Ingénieur en Informatique, spécialité Cloud & Cybersécurité — SESAME University.
-
-## 📄 Licence
-
-Projet réalisé dans un cadre pédagogique — 2026.
