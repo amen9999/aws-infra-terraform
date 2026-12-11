@@ -1,4 +1,5 @@
 data "aws_availability_zones" "available" {
+  # checkov:skip=CKV_AWS_394:Zones choisies dynamiquement par index pour rendre le code portable entre regions
   state = "available"
 }
 # VPC personnalisee
@@ -6,6 +7,8 @@ resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_hostnames = true
   enable_dns_support   = true
+
+  # checkov:skip=CKV2_AWS_11:VPC Flow Logs payants (stockage des journaux) ; perspective documentee
 
   tags = {
     Name    = "${var.project_name}-vpc"
@@ -19,6 +22,8 @@ resource "aws_subnet" "public" {
   cidr_block              = "10.0.1.0/24"
   availability_zone       = data.aws_availability_zones.available.names[0]
   map_public_ip_on_launch = true
+
+  # checkov:skip=CKV_AWS_130:Subnet public volontaire : l'instance Gitea doit etre joignable depuis l'IP de l'administrateur
 
   tags = {
     Name    = "${var.project_name}-subnet-public"
@@ -79,4 +84,14 @@ resource "aws_route_table" "public" {
 resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public.id
   route_table_id = aws_route_table.public.id
+}
+
+# Security group par defaut du VPC : aucune regle (tout le trafic est bloque)
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name    = "${var.project_name}-default-sg-locked"
+    Project = var.project_name
+  }
 }

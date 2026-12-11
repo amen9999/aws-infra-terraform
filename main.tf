@@ -24,10 +24,19 @@ resource "aws_security_group" "main" {
   }
 
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    description = "HTTPS sortant : paquets, image Docker, API AWS"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "PostgreSQL vers les subnets prives (RDS)"
+    from_port   = 5432
+    to_port     = 5432
+    protocol    = "tcp"
+    cidr_blocks = [aws_subnet.private.cidr_block, aws_subnet.private2.cidr_block]
   }
 
   tags = {
@@ -43,18 +52,14 @@ resource "aws_security_group" "rds" {
   vpc_id      = aws_vpc.main.id
 
   ingress {
+    description     = "PostgreSQL depuis le security group EC2"
     from_port       = 5432
     to_port         = 5432
     protocol        = "tcp"
     security_groups = [aws_security_group.main.id]
   }
 
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
+  # Aucune regle egress : RDS n'initie aucune connexion sortante
 
   tags = {
     Name    = "${var.project_name}-rds-sg"
@@ -123,6 +128,20 @@ resource "aws_instance" "main" {
   subnet_id              = aws_subnet.public.id
   vpc_security_group_ids = [aws_security_group.main.id]
   iam_instance_profile   = aws_iam_instance_profile.ec2.name
+  ebs_optimized          = true
+
+  # checkov:skip=CKV_AWS_126:Monitoring detaille payant, hors offre gratuite (metriques de base a 5 min suffisantes pour les alarmes)
+
+  # IMDSv2 obligatoire : protege les identifiants du role contre les attaques SSRF
+  metadata_options {
+    http_endpoint = "enabled"
+    http_tokens   = "required"
+  }
+
+  # Disque racine chiffre (cle geree par AWS, sans cout)
+  root_block_device {
+    encrypted = true
+  }
 
   user_data = <<-EOF
     #!/bin/bash
@@ -172,6 +191,10 @@ resource "aws_s3_bucket" "main" {
   bucket        = "${var.project_name}-bucket-2025"
   force_destroy = true
 
+  # checkov:skip=CKV_AWS_18:Journalisation des acces S3 non necessaire (bucket prive de sauvegardes)
+  # checkov:skip=CKV_AWS_144:Replication inter-regions hors perimetre et payante
+  # checkov:skip=CKV2_AWS_62:Notifications d'evenements S3 non necessaires
+
   tags = {
     Name    = "${var.project_name}-bucket"
     Project = var.project_name
@@ -183,6 +206,62 @@ resource "aws_s3_bucket_versioning" "main" {
   versioning_configuration {
     status = "Enabled"
   }
+}
+
+# Blocage de tout acces public au bucket
+resource "aws_s3_bucket_public_access_block" "main" {
+  bucket                  = aws_s3_bucket.main.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# Chiffrement par defaut avec KMS (cle geree par AWS) et S3 Bucket Key
+resource "aws_s3_bucket_server_side_encryption_configuration" "main" {
+  bucket = aws_s3_bucket.main.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "aws:kms"
+    }
+    bucket_key_enabled = true
+  }
+}
+
+# Cycle de vie : suppression des anciennes sauvegardes
+resource "aws_s3_bucket_lifecycle_configuration" "main" {
+  bucket = aws_s3_bucket.main.id
+
+  rule {
+    id     = "expiration-sauvegardes"
+    status = "Enabled"
+
+    filter {
+      prefix = "backups/"
+    }
+
+    expiration {
+      days = 90
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+  }
+
+  rule {
+    id     = "nettoyage-uploads-incomplets"
+    status = "Enabled"
+
+    filter {}
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.main]
 }
 
 # RDS PostgreSQL (Free Tier)
@@ -200,6 +279,18 @@ resource "aws_db_instance" "main" {
   publicly_accessible    = false
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.rds.id]
+
+  storage_encrypted          = true
+  auto_minor_version_upgrade = true
+  copy_tags_to_snapshot      = true
+
+  # checkov:skip=CKV_AWS_293:Protection contre la suppression desactivee pour permettre terraform destroy (environnement de demonstration)
+  # checkov:skip=CKV_AWS_157:Multi-AZ hors offre gratuite ; limite documentee (pas de haute disponibilite)
+  # checkov:skip=CKV_AWS_353:Performance Insights non necessaire pour ce projet
+  # checkov:skip=CKV_AWS_118:Enhanced Monitoring payant (CloudWatch Logs) et role IAM supplementaire
+  # checkov:skip=CKV_AWS_129:Export des journaux RDS vers CloudWatch payant, non necessaire ici
+  # checkov:skip=CKV2_AWS_30:Journalisation des requetes non necessaire (parameter group dedie)
+  # checkov:skip=CKV_AWS_161:Gitea s'authentifie par mot de passe stocke dans Secrets Manager
 
   tags = {
     Name    = "${var.project_name}-rds"
@@ -221,6 +312,8 @@ resource "aws_db_subnet_group" "main" {
 # Notifications par email (SNS)
 resource "aws_sns_topic" "alerts" {
   name = "${var.project_name}-alerts"
+
+  # checkov:skip=CKV_AWS_26:Le chiffrement avec la cle geree aws/sns empeche CloudWatch de publier ; une cle KMS dediee serait payante
 }
 
 resource "aws_sns_topic_subscription" "email" {
@@ -302,6 +395,9 @@ resource "aws_cloudwatch_metric_alarm" "rds_storage_low" {
 resource "aws_secretsmanager_secret" "rds" {
   name                    = "${var.project_name}-rds-secret"
   recovery_window_in_days = 0
+
+  # checkov:skip=CKV_AWS_149:Chiffrement avec la cle geree par AWS ; une cle KMS dediee serait payante
+  # checkov:skip=CKV2_AWS_57:Rotation automatique non configuree (necessite une fonction Lambda) ; perspective documentee
 
   tags = {
     Project = var.project_name
