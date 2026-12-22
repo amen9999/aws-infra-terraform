@@ -333,9 +333,6 @@ aws-infra-terraform/
 ├── .terraform.lock.hcl           # Versions verrouillées du provider
 ├── .gitignore                    # Exclut le state, les .tfvars et les plans
 └── README.md                     # Documentation
-```
-
----
 
 
 ```
