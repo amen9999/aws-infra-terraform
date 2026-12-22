@@ -2,6 +2,8 @@
 
 > Déploiement en Infrastructure as Code d'une forge Git (Gitea) sur AWS : réseau privé, base managée, secrets protégés, sauvegardes automatiques, supervision par email et chaîne CI/CD GitHub Actions sécurisée (OIDC, Checkov, approbation manuelle).
 
+**🇬🇧 In short:** Terraform project that deploys a self-hosted Git server (Gitea) on AWS: a dedicated VPC, a private encrypted RDS PostgreSQL database, credentials in Secrets Manager, daily S3 backups, and CloudWatch alarms sent by email. GitHub Actions checks every pull request (format, validation, TFLint, Checkov, Terraform plan) and deploys after manual approval, using OIDC instead of stored AWS keys. The rest of this README is in French.
+
 ![Terraform](https://img.shields.io/badge/Terraform-1.10%2B-7B42BC?logo=terraform&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS-eu--west--3-FF9900)
 ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI%2FCD-2088FF?logo=githubactions&logoColor=white)
@@ -23,7 +25,11 @@
 - [Monitoring](#-monitoring)
 - [Sécurité](#-sécurité)
 - [Captures](#-captures)
+- [Coûts et nettoyage](#-coûts-et-nettoyage)
+- [Limites et améliorations possibles](#-limites-et-améliorations-possibles)
 - [Structure du projet](#-structure-du-projet)
+- [Licence](#-licence)
+
 ---
 
 ## 🏗️ Architecture
@@ -71,7 +77,7 @@
 | AWS CLI | 2.x | `aws --version` |
 | Git | 2.x | `git --version` |
 | Python + pip (optionnel, Checkov local) | 3.9+ | `python --version` |
-| Compte AWS | Free Tier suffisant | `aws sts get-caller-identity` |
+| Compte AWS | Voir [Coûts et nettoyage](#-coûts-et-nettoyage) | `aws sts get-caller-identity` |
 
 ---
 
@@ -114,8 +120,8 @@ cp terraform.tfvars.example terraform.tfvars
 |---|---|---|
 | `aws_region` | `eu-west-3` | Région de déploiement |
 | `project_name` | `aws-infra-stage` | Préfixe des noms et des tags |
-| `admin_cidr` | — | Votre IP publique en `/32` (accès au port 3000) |
-| `alert_email` | — | Destinataire des alertes |
+| `admin_cidr` | — (sensible) | Votre IP publique en `/32` (accès au port 3000) |
+| `alert_email` | — (sensible) | Destinataire des alertes |
 | `db_password` | — (sensible) | Mot de passe RDS, alphanumérique, demandé au `apply` |
 
 ### 5. Déployer
@@ -292,7 +298,7 @@ Rétention : 90 jours (anciennes versions : 30 jours)
 | Identités | Rôle IAM minimal pour l'instance ; CI/CD par OIDC, sans clé longue durée |
 | Chiffrement | Disque EC2, stockage RDS, bucket S3 (KMS), connexion PostgreSQL en SSL |
 | Instance | IMDSv2 obligatoire |
-| Secrets | Identifiants RDS dans Secrets Manager ; `.tfvars` et state exclus du dépôt |
+| Secrets | Identifiants RDS dans Secrets Manager ; `.tfvars` et state exclus du dépôt ; IP admin, e-mail et mot de passe masqués dans les plans publiés |
 | State | Backend S3 avec verrouillage (`use_lockfile = true`) |
 
 ### Checkov (analyse statique de l'IaC)
@@ -309,6 +315,44 @@ checkov -d . --framework terraform --compact
 | 🟡 Skipped | 17 | Exceptions justifiées dans le code (`# checkov:skip=...`) |
 
 Les exceptions concernent des options payantes ou hors périmètre d'une démo (Multi-AZ, Flow Logs, monitoring détaillé, clés KMS dédiées…) ou incompatibles avec le projet (protection contre la suppression, chiffrement SNS par la clé gérée).
+
+---
+
+## 📸 Captures
+
+Captures réalisées lors d'un déploiement réel, recadrées, avec l'identifiant du compte AWS et l'ARN masqués.
+
+| Gitea déployé sur EC2 | Vérifications de la pull request |
+|---|---|
+| ![Gitea déployé sur EC2](docs/screenshots/02-gitea-test-repo.png) | ![Vérifications de la pull request](docs/screenshots/08-pr-checks.png) |
+
+| Déploiement après approbation manuelle | Alerte CloudWatch reçue par e-mail |
+|---|---|
+| ![Déploiement approuvé](docs/screenshots/11-deploy-approved.png) | ![Alerte par e-mail](docs/screenshots/06-sns-email-alert.png) |
+
+Autres captures (VPC, sauvegarde S3, Checkov, destruction par le pipeline) : [docs/screenshots](docs/screenshots).
+
+---
+
+## 💰 Coûts et nettoyage
+
+L'infrastructure est volontairement petite : une instance `t3.micro`, une base `db.t3.micro` avec 20 Go, sans Multi-AZ ni NAT Gateway. Selon le compte AWS et son offre gratuite, certaines ressources peuvent être facturées (EC2, RDS, adresse IPv4 publique, Secrets Manager) : vérifier avec le [calculateur AWS](https://calculator.aws/) avant de déployer.
+
+Pour ne rien laisser tourner après un test, lancer **Actions → Destroy** ou `terraform destroy`. Le bucket S3 du state n'est pas géré par ce code et reste en place. Le bucket des sauvegardes, lui, est supprimé avec son contenu (`force_destroy = true`).
+
+---
+
+## 🚧 Limites et améliorations possibles
+
+| Limite actuelle | Amélioration possible |
+|---|---|
+| Gitea accessible en HTTP sur le port 3000 | HTTPS avec un nom de domaine et un certificat |
+| Une seule instance EC2 et RDS sans Multi-AZ | Multi-AZ pour la base, plusieurs instances derrière un load balancer |
+| La sauvegarde S3 couvre les fichiers de Gitea, pas la base RDS | Sauvegardes automatiques RDS et test de restauration |
+| Mot de passe RDS sans rotation automatique | Rotation par Secrets Manager |
+| Nom du bucket de sauvegarde fixe | Suffixe unique pour pouvoir redéployer dans un autre compte |
+
+---
 
 ## 📁 Structure du projet
 
@@ -332,10 +376,12 @@ aws-infra-terraform/
 ├── terraform.tfvars.example      # Modèle de variables (sans secret)
 ├── .terraform.lock.hcl           # Versions verrouillées du provider
 ├── .gitignore                    # Exclut le state, les .tfvars et les plans
+├── LICENSE                       # Licence MIT
 └── README.md                     # Documentation
-
-
 ```
 
 ---
 
+## 📄 Licence
+
+Projet distribué sous licence [MIT](LICENSE).
