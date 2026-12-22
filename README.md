@@ -310,44 +310,6 @@ checkov -d . --framework terraform --compact
 
 Les exceptions concernent des options payantes ou hors périmètre d'une démo (Multi-AZ, Flow Logs, monitoring détaillé, clés KMS dédiées…) ou incompatibles avec le projet (protection contre la suppression, chiffrement SNS par la clé gérée).
 
----
-
-## 📸 Captures
-
-Captures réalisées lors des déploiements réels (identifiant du compte AWS, ARN et adresses e-mail masqués).
-
-### Infrastructure et application
-
-| VPC : sous-réseaux et routage | Gitea déployé et connecté à RDS |
-|---|---|
-| ![VPC](docs/screenshots/01-vpc-resource-map.png) | ![Gitea](docs/screenshots/02-gitea-test-repo.png) |
-
-### Sauvegardes et supervision
-
-| Sauvegarde lancée via SSM (sans SSH) | Archive déposée dans S3 |
-|---|---|
-| ![SSM](docs/screenshots/03-ssm-backup.png) | ![S3](docs/screenshots/04-s3-backup.png) |
-
-| Les 3 alarmes CloudWatch | Alerte reçue par e-mail (SNS) |
-|---|---|
-| ![Alarmes](docs/screenshots/05-cloudwatch-alarms.png) | ![Email](docs/screenshots/06-sns-email-alert.png) |
-
-### CI/CD et sécurité
-
-| Politique de confiance OIDC | Vérifications de la pull request |
-|---|---|
-| ![OIDC](docs/screenshots/07-oidc-trust-policy.png) | ![Checks](docs/screenshots/08-pr-checks.png) |
-
-| Plan publié dans la PR | Checkov : 68 passed, 0 failed |
-|---|---|
-| ![Plan](docs/screenshots/09-pr-plan-comment.png) | ![Checkov](docs/screenshots/10-checkov.png) |
-
-| Déploiement après approbation | Destruction par le pipeline |
-|---|---|
-| ![Deploy](docs/screenshots/11-deploy-approved.png) | ![Destroy](docs/screenshots/12-destroy-pipeline.png) |
-
----
-
 ## 📁 Structure du projet
 
 ```
