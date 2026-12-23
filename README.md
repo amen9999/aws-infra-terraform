@@ -28,9 +28,11 @@ after a manual approval.
 </picture>
 
 - **Blue, steps 1 to 4:** a change goes through a pull request, the checks and a manual approval, then Terraform applies it.
-- **Green:** the administrator opens Gitea, which stores its data in PostgreSQL.
-- **Purple:** the server reads the database password and receives admin commands.
-- **Orange:** backups go to S3, and alarms are sent by email.
+  The Terraform state is kept in a separate S3 bucket, not shown here.
+- **Green:** the administrator opens Gitea, which uses the PostgreSQL database.
+- **Purple:** the server reads the database password at first boot and receives admin commands.
+- **Orange:** Gitea's files are backed up to S3, and alarms are sent by email.
+- **Gray:** CloudWatch watches the server and the database.
 
 ## Screenshots
 
