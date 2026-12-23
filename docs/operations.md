@@ -14,6 +14,8 @@ terraform apply -replace="aws_instance.main"
 
 ## Backups
 
+### Gitea files
+
 A cron job archives Gitea's files every day at 3:00 UTC and sends them to S3. Archives expire after 90 days.
 To run a backup now and list the archives:
 
@@ -25,6 +27,36 @@ aws s3 ls s3://<s3_bucket_name>/backups/
 ```
 
 ![Backup archive listed in S3](images/s3-backup.png)
+
+### Database
+
+RDS makes an automatic backup every day between 2:00 and 2:30 UTC, just before the files. It also keeps the
+transaction logs, so the database can be restored to any moment in the retention period, up to about the last 5 minutes.
+The retention is 1 day by default, see `db_backup_retention_days`.
+
+To test a restore, create a second database from the backups:
+
+```bash
+aws rds restore-db-instance-to-point-in-time \
+  --source-db-instance-identifier aws-infra-stage-db \
+  --target-db-instance-identifier aws-infra-stage-db-restore \
+  --use-latest-restorable-time \
+  --db-instance-class db.t3.micro \
+  --db-subnet-group-name aws-infra-stage-db-subnet-group \
+  --vpc-security-group-ids <rds_security_group_id>
+```
+
+The original database is not changed. Terraform does not manage the copy, so delete it after the test:
+
+```bash
+aws rds delete-db-instance --skip-final-snapshot \
+  --db-instance-identifier aws-infra-stage-db-restore
+```
+
+## HTTPS
+
+Caddy runs next to Gitea and gets a [Let's Encrypt certificate for the IP address](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability).
+It is valid for about 6 days and Caddy renews it automatically, which needs port 80 to stay open.
 
 ## Alarms
 
@@ -47,7 +79,7 @@ aws cloudwatch set-alarm-state --alarm-name aws-infra-stage-cpu-high \
 
 Run **Actions > Destroy**, type `destroy` and approve, or run `terraform destroy` locally.
 
-This also deletes the database and the backup bucket with its content. The state bucket stays.
+This also deletes the database, its automatic backups and the backup bucket with its content. The state bucket stays.
 
 ## Security checks
 
@@ -68,6 +100,16 @@ Read the startup log of the server:
 aws ssm send-command --instance-ids <ec2_instance_id> \
   --document-name AWS-RunShellScript \
   --parameters commands="tail -n 50 /var/log/cloud-init-output.log"
+```
+
+### The HTTPS certificate is missing
+
+Read the Caddy log, which shows the answer from Let's Encrypt:
+
+```bash
+aws ssm send-command --instance-ids <ec2_instance_id> \
+  --document-name AWS-RunShellScript \
+  --parameters commands="docker logs --tail 50 caddy"
 ```
 
 ### AccessDenied with OIDC

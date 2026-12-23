@@ -25,6 +25,7 @@ cp terraform.tfvars.example terraform.tfvars
 | `admin_cidr` | none | Your public IP as `x.x.x.x/32`, the only one that can open Gitea |
 | `alert_email` | none | Address that receives the alarms |
 | `db_password` | none | RDS password, letters and digits only |
+| `db_backup_retention_days` | `1` | Days of database backups to keep, from 1 to 35. The AWS Free plan allows only 1 |
 | `aws_region` | `eu-west-3` | AWS region |
 | `project_name` | `aws-infra-stage` | Prefix of the resource names |
 
@@ -42,7 +43,7 @@ Then:
 
 1. Confirm the SNS subscription in the email you receive.
 2. Wait a few minutes while the server installs Docker and Gitea.
-3. Open `http://<ec2_public_ip>:3000`, using the `ec2_public_ip` output.
+3. Open the address in the `gitea_url` output. The HTTPS certificate is requested when the server starts.
 
 ## 4. Set up GitHub Actions
 

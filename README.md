@@ -11,12 +11,13 @@ This repository describes a complete AWS platform as code: a [Gitea](https://abo
 its private database, backups, alerts and network. GitHub Actions checks every change and deploys it
 after a manual approval.
 
-- **Infrastructure as code:** 29 AWS resources, created and destroyed by Terraform.
+- **Infrastructure as code:** 31 AWS resources, created and destroyed by Terraform.
 - **Controlled deployments:** every pull request gets a Terraform plan, and nothing is applied without approval.
 - **No stored AWS keys:** GitHub Actions signs in to AWS with OIDC.
+- **HTTPS without a domain:** Caddy gets a free Let's Encrypt certificate for the server's fixed IP address and renews it.
 - **Private database:** RDS has no public IP and accepts connections only from the Gitea server.
 - **No SSH:** the server is managed with AWS Systems Manager.
-- **Daily backups:** Gitea's files go to an encrypted, versioned S3 bucket.
+- **Daily backups:** Gitea's files go to an encrypted, versioned S3 bucket, and RDS backs up the database.
 - **Alerts:** three CloudWatch alarms send an email.
 - **Security checks:** Checkov scans every pull request, and each exception is explained in the code.
 
@@ -24,19 +25,20 @@ after a manual approval.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
-  <img src="docs/images/architecture-light.svg" alt="A pull request is checked by GitHub Actions, approved by hand and deployed to AWS by Terraform. Gitea runs on EC2 in a public subnet and uses a private RDS database, Secrets Manager, Systems Manager, S3 backups and CloudWatch alarms.">
+  <img src="docs/images/architecture-light.svg" alt="A pull request is checked by GitHub Actions, approved by hand and deployed to AWS by Terraform. Gitea runs on EC2 in a public subnet, is served over HTTPS and uses a private RDS database with daily backups, Secrets Manager, Systems Manager, S3 backups and CloudWatch alarms.">
 </picture>
 
 - **Blue, steps 1 to 4:** a change goes through a pull request, the checks and a manual approval, then Terraform applies it.
   The Terraform state is kept in a separate S3 bucket, not shown here.
-- **Green:** the administrator opens Gitea, which uses the PostgreSQL database.
+- **Green:** the administrator opens Gitea over HTTPS, and Gitea uses the PostgreSQL database.
+  Port 443 accepts one IP address. Port 80 is open to everyone, but only validates the certificate and redirects to HTTPS.
 - **Purple:** the server reads the database password at first boot and receives admin commands.
-- **Orange:** Gitea's files are backed up to S3, and alarms are sent by email.
+- **Orange:** Gitea's files are backed up to S3, and alarms are sent by email. RDS keeps its own database backups.
 - **Gray:** CloudWatch watches the server and the database.
 
 ## Screenshots
 
-These come from a real deployment. The AWS account ID is hidden.
+These come from a real deployment, made before HTTPS and the database backups were added. The AWS account ID is hidden.
 
 | Gitea running on EC2 | Checks on a pull request |
 |---|---|
@@ -70,7 +72,7 @@ These come from a real deployment. The AWS account ID is hidden.
    terraform apply
    ```
 
-4. Wait a few minutes, then open `http://<ec2_public_ip>:3000`.
+4. Wait a few minutes, then open the `gitea_url` shown by Terraform.
 
 The [getting started guide](docs/getting-started.md) has the details, including the GitHub Actions setup.
 
@@ -100,9 +102,11 @@ The [getting started guide](docs/getting-started.md) has the details, including 
 
 ## Limitations and roadmap
 
-- Gitea is served over HTTP. The next step is a domain name with HTTPS.
+- HTTPS was tested locally with a test certificate authority, and the database backups only with `terraform validate`.
+  Neither has been deployed to AWS yet.
+- Gitea is opened by its IP address. The next step is a domain name.
 - One server and one database instance: no high availability.
-- Backups cover Gitea's files, not the RDS database, and there is no restore test yet.
+- No restore test has been done yet, and `terraform destroy` also deletes the backups.
 - The database password is not rotated automatically.
 
 ## License

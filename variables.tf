@@ -28,3 +28,14 @@ variable "alert_email" {
   type        = string
   sensitive   = true
 }
+
+variable "db_backup_retention_days" {
+  description = "Jours de conservation des sauvegardes RDS (le plan gratuit AWS limite a 1)"
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.db_backup_retention_days >= 1 && var.db_backup_retention_days <= 35
+    error_message = "La valeur doit etre comprise entre 1 et 35."
+  }
+}
