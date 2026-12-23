@@ -103,7 +103,7 @@ The [getting started guide](docs/getting-started.md) has the details, including 
 ## Limitations and roadmap
 
 - One server and one database instance: no high availability.
-- No restore test has been done yet, and `terraform destroy` also deletes the backups.
+- `terraform destroy` also deletes the backups.
 - The database password is not rotated automatically.
 
 ## License
