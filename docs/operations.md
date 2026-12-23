@@ -36,23 +36,49 @@ The retention is 1 day by default, see `db_backup_retention_days`.
 
 ![Automatic backup of the database in RDS](images/rds-backup.png)
 
-To test a restore, create a second database from the backups:
+### Restore the database
 
-```bash
-aws rds restore-db-instance-to-point-in-time \
-  --source-db-instance-identifier aws-infra-stage-db \
-  --target-db-instance-identifier aws-infra-stage-db-restore \
-  --use-latest-restorable-time \
-  --db-instance-class db.t3.micro \
-  --db-subnet-group-name aws-infra-stage-db-subnet-group \
-  --vpc-security-group-ids <rds_security_group_id>
-```
+This was tested on AWS on 23 December 2026: an issue was created in Gitea, the database was restored to a second instance,
+the issue was deleted, then Gitea was connected to the copy and the issue was back.
 
-The original database is not changed. Terraform does not manage the copy, so delete it after the test:
+![The deleted issue is back in Gitea after the restore](images/restore-test.png)
+
+1. Restore the backups to a second database. The original one is not changed:
+
+   ```bash
+   SG=$(aws rds describe-db-instances --db-instance-identifier aws-infra-stage-db \
+     --query 'DBInstances[0].VpcSecurityGroups[0].VpcSecurityGroupId' --output text)
+   aws rds restore-db-instance-to-point-in-time \
+     --source-db-instance-identifier aws-infra-stage-db \
+     --target-db-instance-identifier aws-infra-stage-db-restore \
+     --use-latest-restorable-time \
+     --db-instance-class db.t3.micro \
+     --db-subnet-group-name aws-infra-stage-db-subnet-group \
+     --vpc-security-group-ids $SG \
+     --no-publicly-accessible
+   aws rds wait db-instance-available --db-instance-identifier aws-infra-stage-db-restore
+   ```
+
+   To go back to a precise moment, replace `--use-latest-restorable-time` with `--restore-time <UTC time>`.
+
+2. On the server, opened with Session Manager, connect Gitea to the copy:
+
+   ```bash
+   sudo docker inspect gitea --format '{{range .Config.Env}}{{println .}}{{end}}' | grep '^GITEA__' \
+     | sed 's/aws-infra-stage-db\./aws-infra-stage-db-restore./' | sudo tee /root/gitea.env > /dev/null
+   sudo docker rm -f gitea
+   sudo docker run -d --name gitea --network web --restart unless-stopped \
+     --env-file /root/gitea.env -v /data/gitea:/data gitea/gitea:1.26
+   ```
+
+3. Check the data in Gitea.
+
+Terraform does not manage the copy. After a test, delete it before running Destroy, because it uses the same network:
 
 ```bash
 aws rds delete-db-instance --skip-final-snapshot \
   --db-instance-identifier aws-infra-stage-db-restore
+aws rds wait db-instance-deleted --db-instance-identifier aws-infra-stage-db-restore
 ```
 
 ## HTTPS
