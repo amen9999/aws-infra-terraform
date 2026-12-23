@@ -38,11 +38,11 @@ after a manual approval.
 
 ## Screenshots
 
-These come from a real deployment, made before HTTPS and the database backups were added. The AWS account ID is hidden.
+These come from real deployments. The AWS account ID is hidden.
 
-| Gitea running on EC2 | Checks on a pull request |
+| Gitea on EC2, served over HTTPS | Checks on a pull request |
 |---|---|
-| [![Gitea repository page](docs/images/gitea.png)](docs/images/gitea.png) | [![Three successful checks on a pull request](docs/images/pull-request-checks.png)](docs/images/pull-request-checks.png) |
+| [![Gitea repository page opened over HTTPS](docs/images/gitea.png)](docs/images/gitea.png) | [![Three successful checks on a pull request](docs/images/pull-request-checks.png)](docs/images/pull-request-checks.png) |
 | **Deployment after approval** | **CloudWatch alert received by email** |
 | [![Approved Terraform deployment](docs/images/deploy-approved.png)](docs/images/deploy-approved.png) | [![CloudWatch alarm email](docs/images/email-alert.png)](docs/images/email-alert.png) |
 
@@ -102,8 +102,6 @@ The [getting started guide](docs/getting-started.md) has the details, including 
 
 ## Limitations and roadmap
 
-- HTTPS was tested locally with a test certificate authority, and the database backups only with `terraform validate`.
-  Neither has been deployed to AWS yet.
 - One server and one database instance: no high availability.
 - No restore test has been done yet, and `terraform destroy` also deletes the backups.
 - The database password is not rotated automatically.

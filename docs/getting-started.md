@@ -77,4 +77,7 @@ Then:
 
 4. To use a domain name, add a repository **variable** (not a secret) named `DOMAIN_NAME`.
 
+If a secret also exists in the `production` environment, Deploy and Destroy use that one. When your IP address changes,
+update `TF_VAR_ADMIN_CIDR` in both places, then run Deploy again.
+
 If the sign-in fails, see [AccessDenied with OIDC](operations.md#accessdenied-with-oidc).
