@@ -39,3 +39,14 @@ variable "db_backup_retention_days" {
     error_message = "La valeur doit etre comprise entre 1 et 35."
   }
 }
+
+variable "domain_name" {
+  description = "Nom de domaine de Gitea, par exemple mon-nom.duckdns.org (vide : adresse IP)"
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.domain_name == "" || can(regex("^[a-z0-9-]+(\\.[a-z0-9-]+)+$", var.domain_name))
+    error_message = "Indiquer seulement le nom, en minuscules, sans https:// ni chemin."
+  }
+}

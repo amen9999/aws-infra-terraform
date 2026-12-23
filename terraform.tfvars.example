@@ -1,2 +1,3 @@
 admin_cidr  = "x.x.x.x/32"
 alert_email = "you@example.com"
+# domain_name = "your-name.duckdns.org"

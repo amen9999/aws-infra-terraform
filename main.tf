@@ -132,7 +132,12 @@ resource "aws_iam_instance_profile" "ec2" {
   role = aws_iam_role.ec2.name
 }
 
-# IP publique fixe : le certificat HTTPS est emis pour cette adresse
+# Adresse de Gitea : le nom de domaine s'il est defini, sinon l'IP fixe
+locals {
+  gitea_host = var.domain_name != "" ? var.domain_name : aws_eip.main.public_ip
+}
+
+# IP publique fixe : le nom de domaine et le certificat HTTPS en dependent
 resource "aws_eip" "main" {
   domain = "vpc"
 
@@ -196,8 +201,8 @@ resource "aws_instance" "main" {
       --name gitea \
       --network web \
       --restart unless-stopped \
-      -e GITEA__server__DOMAIN=${aws_eip.main.public_ip} \
-      -e GITEA__server__ROOT_URL=https://${aws_eip.main.public_ip}/ \
+      -e GITEA__server__DOMAIN=${local.gitea_host} \
+      -e GITEA__server__ROOT_URL=https://${local.gitea_host}/ \
       -e GITEA__database__DB_TYPE=postgres \
       -e GITEA__database__HOST=${aws_db_instance.main.endpoint} \
       -e GITEA__database__NAME=stagedb \
@@ -207,15 +212,15 @@ resource "aws_instance" "main" {
       -v /data/gitea:/data \
       gitea/gitea:1.26
 
-    # Caddy : HTTPS avec un certificat Let's Encrypt pour l'IP (valable 6 jours, renouvele automatiquement)
+    # Caddy : HTTPS avec un certificat Let's Encrypt (valable 6 jours, renouvele automatiquement)
     mkdir -p /etc/caddy /data/caddy
     cat > /etc/caddy/Caddyfile <<'CADDY'
     {
       # Les navigateurs n'envoient pas de nom de serveur (SNI) pour une adresse IP
-      default_sni ${aws_eip.main.public_ip}
+      default_sni ${local.gitea_host}
     }
 
-    https://${aws_eip.main.public_ip} {
+    https://${local.gitea_host} {
       tls {
         issuer acme {
           profile shortlived

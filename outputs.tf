@@ -1,6 +1,6 @@
 output "gitea_url" {
   description = "Adresse HTTPS de Gitea"
-  value       = "https://${aws_eip.main.public_ip}"
+  value       = "https://${local.gitea_host}"
 }
 
 output "ec2_public_ip" {

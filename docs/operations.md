@@ -55,7 +55,7 @@ aws rds delete-db-instance --skip-final-snapshot \
 
 ## HTTPS
 
-Caddy runs next to Gitea and gets a [Let's Encrypt certificate for the IP address](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability).
+Caddy runs next to Gitea and gets a free Let's Encrypt certificate for the domain name, or for the IP address if no name is set.
 It is valid for about 6 days and Caddy renews it automatically, which needs port 80 to stay open.
 
 ## Alarms
@@ -104,7 +104,7 @@ aws ssm send-command --instance-ids <ec2_instance_id> \
 
 ### The HTTPS certificate is missing
 
-Read the Caddy log, which shows the answer from Let's Encrypt:
+Check that the domain name points to the `ec2_public_ip` output. Then read the Caddy log, which shows the answer from Let's Encrypt:
 
 ```bash
 aws ssm send-command --instance-ids <ec2_instance_id> \

@@ -14,7 +14,7 @@ after a manual approval.
 - **Infrastructure as code:** 31 AWS resources, created and destroyed by Terraform.
 - **Controlled deployments:** every pull request gets a Terraform plan, and nothing is applied without approval.
 - **No stored AWS keys:** GitHub Actions signs in to AWS with OIDC.
-- **HTTPS without a domain:** Caddy gets a free Let's Encrypt certificate for the server's fixed IP address and renews it.
+- **Free HTTPS:** Caddy gets a Let's Encrypt certificate for a free [DuckDNS](https://www.duckdns.org) name and renews it.
 - **Private database:** RDS has no public IP and accepts connections only from the Gitea server.
 - **No SSH:** the server is managed with AWS Systems Manager.
 - **Daily backups:** Gitea's files go to an encrypted, versioned S3 bucket, and RDS backs up the database.
@@ -72,7 +72,7 @@ These come from a real deployment, made before HTTPS and the database backups we
    terraform apply
    ```
 
-4. Wait a few minutes, then open the `gitea_url` shown by Terraform.
+4. Point your [DuckDNS name](docs/getting-started.md#3-choose-a-domain-name) to the server, wait a few minutes, then open the `gitea_url` shown by Terraform.
 
 The [getting started guide](docs/getting-started.md) has the details, including the GitHub Actions setup.
 
@@ -104,7 +104,6 @@ The [getting started guide](docs/getting-started.md) has the details, including 
 
 - HTTPS was tested locally with a test certificate authority, and the database backups only with `terraform validate`.
   Neither has been deployed to AWS yet.
-- Gitea is opened by its IP address. The next step is a domain name.
 - One server and one database instance: no high availability.
 - No restore test has been done yet, and `terraform destroy` also deletes the backups.
 - The database password is not rotated automatically.
