@@ -102,6 +102,11 @@ aws ssm send-command --instance-ids <ec2_instance_id> \
   --parameters commands="tail -n 50 /var/log/cloud-init-output.log"
 ```
 
+### The page times out
+
+Port 443 only accepts the address in `admin_cidr`. If port 80 answers but port 443 does not, your public IP address has
+probably changed: update `admin_cidr` and deploy again.
+
 ### The HTTPS certificate is missing
 
 Check that the domain name points to the `ec2_public_ip` output. Then read the Caddy log, which shows the answer from Let's Encrypt:
