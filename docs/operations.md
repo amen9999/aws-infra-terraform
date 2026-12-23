@@ -34,6 +34,8 @@ RDS makes an automatic backup every day between 2:00 and 2:30 UTC, just before t
 transaction logs, so the database can be restored to any moment in the retention period, up to about the last 5 minutes.
 The retention is 1 day by default, see `db_backup_retention_days`.
 
+![Automatic backup of the database in RDS](images/rds-backup.png)
+
 To test a restore, create a second database from the backups:
 
 ```bash
