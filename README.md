@@ -18,7 +18,6 @@ after a manual approval.
 - **Private database:** RDS has no public IP and accepts connections only from the Gitea server.
 - **No SSH:** the server is managed with AWS Systems Manager.
 - **Daily backups:** Gitea's files go to an encrypted, versioned S3 bucket, and RDS backs up the database.
-- **Tested restore:** a deleted Gitea issue was recovered from the [RDS backups](docs/operations.md#restore-the-database) on AWS.
 - **Alerts:** three CloudWatch alarms send an email.
 - **Security checks:** Checkov scans every pull request, and each exception is explained in the code.
 
@@ -104,7 +103,6 @@ The [getting started guide](docs/getting-started.md) has the details, including 
 ## Limitations and roadmap
 
 - One server and one database instance: no high availability.
-- The database restore was tested, but not yet the restore of Gitea's files from S3.
 - `terraform destroy` also deletes the backups.
 - The database password is not rotated automatically.
 
