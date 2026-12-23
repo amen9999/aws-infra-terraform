@@ -24,6 +24,7 @@ jobs:
       TF_VAR_db_password: ${{ secrets.TF_VAR_DB_PASSWORD }}
       TF_VAR_admin_cidr: ${{ secrets.TF_VAR_ADMIN_CIDR }}
       TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
+      TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3

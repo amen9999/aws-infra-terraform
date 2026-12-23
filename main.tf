@@ -16,11 +16,22 @@ resource "aws_security_group" "main" {
   vpc_id      = aws_vpc.main.id
 
   ingress {
-    description = "Gitea web"
-    from_port   = 3000
-    to_port     = 3000
+    description = "Gitea en HTTPS"
+    from_port   = 443
+    to_port     = 443
     protocol    = "tcp"
     cidr_blocks = [var.admin_cidr]
+  }
+
+  # Let's Encrypt valide le certificat depuis des IP variables et non publiees.
+  # Caddy ne repond sur ce port que par le defi ACME ou une redirection vers HTTPS.
+  # checkov:skip=CKV_AWS_260:Port 80 ouvert uniquement pour la validation du certificat et la redirection HTTPS
+  ingress {
+    description = "Validation du certificat et redirection vers HTTPS"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
   }
 
   egress {
@@ -121,6 +132,26 @@ resource "aws_iam_instance_profile" "ec2" {
   role = aws_iam_role.ec2.name
 }
 
+# Adresse de Gitea : le nom de domaine s'il est defini, sinon l'IP fixe
+locals {
+  gitea_host = var.domain_name != "" ? var.domain_name : aws_eip.main.public_ip
+}
+
+# IP publique fixe : le nom de domaine et le certificat HTTPS en dependent
+resource "aws_eip" "main" {
+  domain = "vpc"
+
+  tags = {
+    Name    = "${var.project_name}-eip"
+    Project = var.project_name
+  }
+}
+
+resource "aws_eip_association" "main" {
+  instance_id   = aws_instance.main.id
+  allocation_id = aws_eip.main.id
+}
+
 # EC2 Instance (Free Tier : t3.micro)
 resource "aws_instance" "main" {
   ami                    = data.aws_ami.al2023.id
@@ -145,6 +176,14 @@ resource "aws_instance" "main" {
 
   user_data = <<-EOF
     #!/bin/bash
+    # Attend l'IP fixe : son association coupe les connexions en cours
+    TOKEN=$(curl -s -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 900")
+    for i in $(seq 60); do
+      IP=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/public-ipv4)
+      [ "$IP" = "${aws_eip.main.public_ip}" ] && break
+      sleep 5
+    done
+
     yum update -y
     yum install -y docker cronie python3
     systemctl start docker
@@ -155,10 +194,15 @@ resource "aws_instance" "main" {
     DB_USER=$(echo "$DB_SECRET" | python3 -c "import sys,json; print(json.load(sys.stdin)['username'])")
     DB_PASS=$(echo "$DB_SECRET" | python3 -c "import sys,json; print(json.load(sys.stdin)['password'])")
 
+    docker network create web
+
+    # Gitea n'est pas publie sur l'hote : seul Caddy y accede
     docker run -d \
       --name gitea \
+      --network web \
       --restart unless-stopped \
-      -p 3000:3000 \
+      -e GITEA__server__DOMAIN=${local.gitea_host} \
+      -e GITEA__server__ROOT_URL=https://${local.gitea_host}/ \
       -e GITEA__database__DB_TYPE=postgres \
       -e GITEA__database__HOST=${aws_db_instance.main.endpoint} \
       -e GITEA__database__NAME=stagedb \
@@ -167,6 +211,35 @@ resource "aws_instance" "main" {
       -e GITEA__database__SSL_MODE=require \
       -v /data/gitea:/data \
       gitea/gitea:1.26
+
+    # Caddy : HTTPS avec un certificat Let's Encrypt (valable 6 jours, renouvele automatiquement)
+    mkdir -p /etc/caddy /data/caddy
+    cat > /etc/caddy/Caddyfile <<'CADDY'
+    {
+      # Les navigateurs n'envoient pas de nom de serveur (SNI) pour une adresse IP
+      default_sni ${local.gitea_host}
+    }
+
+    https://${local.gitea_host} {
+      tls {
+        issuer acme {
+          profile shortlived
+          disable_tlsalpn_challenge
+        }
+      }
+      reverse_proxy gitea:3000
+    }
+    CADDY
+
+    docker run -d \
+      --name caddy \
+      --network web \
+      --restart unless-stopped \
+      -p 80:80 \
+      -p 443:443 \
+      -v /etc/caddy:/etc/caddy:ro \
+      -v /data/caddy:/data \
+      caddy:2.11
 
     cat > /usr/local/bin/backup-gitea.sh <<'SCRIPT'
     #!/bin/bash
@@ -283,6 +356,11 @@ resource "aws_db_instance" "main" {
   storage_encrypted          = true
   auto_minor_version_upgrade = true
   copy_tags_to_snapshot      = true
+
+  # Sauvegarde quotidienne (heures UTC), avant celle des fichiers Gitea a 3 h
+  backup_retention_period = var.db_backup_retention_days
+  backup_window           = "02:00-02:30"
+  maintenance_window      = "sun:04:00-sun:05:00"
 
   # checkov:skip=CKV_AWS_293:Protection contre la suppression desactivee pour permettre terraform destroy (environnement de demonstration)
   # checkov:skip=CKV_AWS_157:Multi-AZ hors offre gratuite ; limite documentee (pas de haute disponibilite)

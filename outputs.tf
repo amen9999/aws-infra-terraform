@@ -1,6 +1,11 @@
+output "gitea_url" {
+  description = "Adresse HTTPS de Gitea"
+  value       = "https://${local.gitea_host}"
+}
+
 output "ec2_public_ip" {
-  description = "IP publique de l'instance EC2"
-  value       = aws_instance.main.public_ip
+  description = "IP publique fixe de l'instance EC2"
+  value       = aws_eip.main.public_ip
 }
 
 output "ec2_instance_id" {

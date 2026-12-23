@@ -28,3 +28,25 @@ variable "alert_email" {
   type        = string
   sensitive   = true
 }
+
+variable "db_backup_retention_days" {
+  description = "Jours de conservation des sauvegardes RDS (le plan gratuit AWS limite a 1)"
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.db_backup_retention_days >= 1 && var.db_backup_retention_days <= 35
+    error_message = "La valeur doit etre comprise entre 1 et 35."
+  }
+}
+
+variable "domain_name" {
+  description = "Nom de domaine de Gitea, par exemple mon-nom.duckdns.org (vide : adresse IP)"
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.domain_name == "" || can(regex("^[a-z0-9-]+(\\.[a-z0-9-]+)+$", var.domain_name))
+    error_message = "Indiquer seulement le nom, en minuscules, sans https:// ni chemin."
+  }
+}
